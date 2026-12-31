@@ -40,9 +40,21 @@ python3 source/build.py --workspace "$YXP_WORKSPACE" --sdk "$YXP_SDK" \
 
 `YXP_SDK` 指向官方 SDK 仓库根目录，需含 `sdk/net40` 和 `tools/yx-patch.dll`。`YXP_FINISHER_BUNDLES` 指向与输入 catalog 匹配的完整原生 AssetBundle 目录；构建只读该目录，检查当前配置的全部九种外观与 Spine 字节摘要。仅有 HotUpdate/config 的精简提取目录不够。可用 `--game-input` 指定具有上述完整文件布局的另一个已提取游戏输入目录；不同游戏版本需要重新生成计算器并验证布局和动作绑定。
 
-构建输出是 `mod/manifest.json` 和 `mod/plugins/YxpDefeatFinishers.dll`。音频和图片按原始编码嵌入插件，通过直接字节数组读取，不依赖运行时查找资源路径。构建只在私有目录中公开少量原生字段供编译器读取，最终插件仍直接访问原字段；该引用副本不会进入 MOD。
+构建输出是 `mod/manifest.json` 和 `mod/plugins/YxpDefeatFinishers.dll`。音频和图片按原始编码嵌入插件，通过直接字节数组读取，不依赖运行时查找资源路径。构建只在私有编译引用中公开必要的类型、字段和方法。最终插件直接访问原生成员，该引用副本不会进入 MOD。
 
 构建在复制最终插件前执行直接方法／字段引用检查、运行时反射禁用检查、Windows 原生 API 检查及官方 SDK checker。`build-proof/build.json` 记录选中的游戏输入、Steam build、原始输入 provenance、Windows 输入清单和两个 SDK DLL 的摘要。Windows 检查不执行游戏路径：它读取最终 DLL 的调用、字段和类型引用，与实际 Windows 播放器的声明及原生方法表比较，包括泛型实例。编译用的 Mac Mono 引用或 SDK checker 通过不能代替这项检查。
+
+### Steam 27809384 源码适配
+
+这一版使用游戏传入的 `CardExecutionContext`。请使用同一游戏版本的独立计算器生成器和 Windows 原生清单。构建脚本会重建延迟表。客户端测试需复核招式词缀、临时牌和转移攻击目标。旧版计算器的出牌和命中采集点不能直接沿用。编译引用工具核对出牌、效果、攻击与格挡的方法类型，并在 `reference.json` 记录对编译器开放的成员。
+
+SDK 1.1.1 通过方法名和参数个数确定钩子。`PlayAnimation` 有两个三参数重载，演出改在胜者的格挡入口处理。延迟生成器用 SDK 改写器逐组验证候选常量，跳过与战斗数据共用数值的位置。完整运行 `delay-audit`（省略 `generate-only`）会额外检查这版游戏中 3 组已知冲突。构建后仍需对最终插件执行本页的原生 API、外观和客户端检查。
+
+公开源码中的计算器转换测试可在仓库根目录单独运行。
+
+```sh
+python3 -m unittest discover -s tests
+```
 
 ### Windows 原生检查输入
 
